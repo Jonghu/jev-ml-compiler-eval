@@ -65,12 +65,19 @@ def _validate_ranking(case: EvaluationCase, result: DecisionResult) -> None:
 
 
 def _git_commit() -> str | None:
-    completed = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+    """Record project Git provenance when available; extracted ZIPs need no Git."""
+    project_root = Path(__file__).resolve().parents[3]
+    if not (project_root / ".git").exists():
+        return None
+    try:
+        completed = subprocess.run(
+            ["git", "-C", str(project_root), "rev-parse", "HEAD"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        return None
     if completed.returncode != 0:
         return None
     return completed.stdout.strip() or None

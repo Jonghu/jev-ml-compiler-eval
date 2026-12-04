@@ -6,6 +6,36 @@ TpuGraphs.
 This repository contains the course project for CS 521: ML and Compilers at the
 University of Illinois Urbana-Champaign.
 
+## Run the submitted ZIP (TenSet)
+
+Extract the submission ZIP and open a terminal in its project folder. No
+private GitHub access, Git checkout, API key, or TenSet download is needed to
+recompute the saved experimental aggregates:
+
+```bash
+uv python install 3.11
+uv sync --locked --extra tenset
+uv run python scripts/replay_tenset_results.py --output-dir results/tenset/replay
+```
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first if
+needed. Dependency installation needs network access; the replay itself runs
+offline on the included real experimental CSV exports. It verifies and
+reaggregates **2,601 saved decisions in 24 runs** and regenerates comparison
+plots. It does not make new Jev predictions or synthesize benchmark data.
+
+- [Submission contents and quick verification](SUBMISSION.md)
+- [Download TenSet, preprocess from zero, and run a fresh experiment](docs/run-tenset-submission.md)
+- [Build the final submission ZIP with original experiment data](docs/run-tenset-submission.md#package-the-submission)
+
+The detailed guide distinguishes saved-result replay from fresh API execution
+and explains the historical raw-data availability limits. Build the recommended
+final ZIP on the original experiment Mac with `--include-experiment-data`.
+The smaller archive containing code and reviewed CSV exports is a lightweight
+replay preview; it does not include the original prepared inputs or API caches.
+Submit the report PDF and the code/experimental-data ZIP separately on
+Gradescope, as described in [the submission instructions](SUBMISSION.md).
+
 ## Team
 
 - Jung In Chang (`jichang2@illinois.edu`)
@@ -69,11 +99,12 @@ Random (413.6% versus 268.4%) and lower Top-5 error (48.9% versus 57.6%). See
 the [experiment log](docs/runlog.md); these are logged RQ2 results, not a new
 independent raw-bundle audit.
 
-Remaining work includes concrete TenSet tensor/schedule case narratives,
-the consolidated RQ2/team report, metric reconciliation and final review. The
-[finish guide](docs/run-tenset-finish-rq1.md) distinguishes those steps from
-reproduction commands for already completed paid runs. Offline analysis uses
-the saved prepared data and result bundles; further Jev runs require credentials.
+The compiled [final report](report/final-report.pdf) and its
+[LaTeX source](report/main.tex) are included. The earlier
+[finish guide](docs/run-tenset-finish-rq1.md) records historical analysis and
+case-study follow-ups; it is not a prerequisite for running the submission.
+Use [SUBMISSION.md](SUBMISSION.md) for the current code/data ZIP workflow.
+Offline analysis uses saved experimental data; fresh Jev runs require credentials.
 The [ResNet-50 guide](docs/run-tenset-paper-resnet50.md) documents preparation,
 offline preflight and optional reproduction. Preserve each historical run's
 code/data hashes: merged implementation changes do not turn an old frozen
@@ -95,7 +126,17 @@ Install the project and development dependencies:
 uv sync
 ```
 
-Install the required Git pre-commit hook:
+Check formatting, lint, and tests directly, including from an extracted ZIP:
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest -q
+```
+
+### Git development only
+
+For a Git checkout, install the required pre-commit hook:
 
 ```bash
 uv run pre-commit install
@@ -123,7 +164,7 @@ To compare Random and Jev, create `.env` from the example and set a TypeSafe API
 key:
 
 ```bash
-cp .env.example .env
+if [ ! -e .env ]; then cp .env.example .env; fi
 ```
 
 ```dotenv
@@ -157,6 +198,8 @@ docs/                     Interfaces, configuration, protocol, and status
 
 ## Documentation
 
+- [Submitted-ZIP instructions and experimental-data inventory](SUBMISSION.md)
+- [ZIP-first TenSet replay, source preparation, and fresh execution](docs/run-tenset-submission.md)
 - [TenSet completed runs and reviewed results](docs/tenset-runlog.md)
 - [Completed TenSet 16/32/50 candidate-size results](docs/results/tenset/size-sweep/README.md)
 - [Completed TenSet context, order, and filtering ablation](docs/results/tenset/context-ablation/README.md)
