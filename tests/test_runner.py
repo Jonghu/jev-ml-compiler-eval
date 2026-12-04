@@ -139,7 +139,10 @@ def test_runs_multiple_models_and_writes_result_bundle(tmp_path: Path) -> None:
     manifest = json.loads((output_dir / "manifest.json").read_text())
     assert manifest["experiment_name"] == "test-experiment"
     assert manifest["model_ids"] == ["random-42", "random-7"]
-    assert manifest["git_commit"]
+    commit = manifest["git_commit"]
+    assert commit is None or (
+        len(commit) == 40 and all(value in "0123456789abcdef" for value in commit)
+    )
 
     with (output_dir / "summary.csv").open(newline="") as file:
         rows = list(csv.DictReader(file))
@@ -158,6 +161,20 @@ def test_refuses_to_overwrite_existing_results(tmp_path: Path) -> None:
         run_experiment(config_path)
 
     assert marker.read_text(encoding="utf-8") == "keep"
+
+
+def test_random_evaluation_works_without_git_executable(tmp_path, monkeypatch):
+    def missing_git(*args, **kwargs):
+        raise FileNotFoundError("Git is not installed on the grading machine")
+
+    monkeypatch.setattr(
+        "jev_compiler_eval.evaluation.runner.subprocess.run", missing_git
+    )
+    output = tmp_path / "results"
+    config = write_experiment(tmp_path, experiment_yaml(output))
+    result = run_experiment(config)
+    assert len(result.summaries) == 2
+    assert json.loads((output / "manifest.json").read_text())["git_commit"] is None
 
 
 def test_runner_closes_model_after_evaluation(tmp_path: Path) -> None:

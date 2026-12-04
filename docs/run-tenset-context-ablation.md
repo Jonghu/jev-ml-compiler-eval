@@ -1,5 +1,12 @@
 # Run the TenSet context-engineering ablation
 
+For a submitted ZIP or a fresh machine without the author's prepared files,
+start with the [ZIP-first reproduction guide](run-tenset-submission.md).
+It includes a credential-free replay of the real saved results and from-zero
+preparation commands that generate a local study configuration. The Git branch
+and historical prepared-file paths below are for the original development
+workflow, not prerequisites for grading the ZIP.
+
 This study extends the completed TenSet experiments with controlled context,
 ordering, and filtering comparisons. It follows the TpuGraphs ablation's
 seven-condition, three-repeat design and includes the full-benchmark follow-up.

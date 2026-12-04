@@ -1,5 +1,11 @@
 # Run the TenSet experiment on macOS
 
+For an extracted submission ZIP, use the
+[ZIP-first TenSet guide](run-tenset-submission.md). It supports offline replay
+of real experimental data and from-zero dataset preparation without a private
+Git checkout or Git hooks. This older page retains the original private-repo
+development and one-workload pilot workflow.
+
 This guide starts from `main` and an existing `dataset_cpu_v3.3.zip` in your
 Downloads folder. It runs Random and Jev on the same measured CPU schedules,
 with program metadata exported by the portable Python reader. You do not need a
