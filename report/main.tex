@@ -1,0 +1,331 @@
+\documentclass[sigplan,10pt,nonacm]{acmart}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\settopmatter{printfolios=true}
+\citestyle{acmnumeric}
+\setlength{\emergencystretch}{1.5em}
+
+\begin{document}
+
+\title{Is Jev Enough for ML Compiler Decisions?}
+\subtitle{An Evaluation on TVM and XLA}
+
+\author{Jung In Chang, Christian Teo, Jonghu Jeong}
+\email{{jichang2, chteo2, jonghuj2}@illinois.edu}
+\affiliation[obeypunctuation=true]{\institution{University of Illinois Urbana-Champaign}\country{}}
+
+\maketitle
+
+\section{Introduction}
+
+An ML compiler can generate many implementations of the same computation, with different execution times. TVM schedules determine how to organize loops, and XLA tile configurations determine how to partition a kernel. Autotuners use cost models to decide which candidates are worth compiling and measuring on the target hardware~\cite{tvm,ansor,tpugraphs}.
+
+Jev is a general-purpose decision model designed for low-latency choices. A request supplies the context, the question, and a set of allowed answers. Jev returns a choice and probabilities for the options directly~\cite{jev,jev-rlcd}. The task is defined at inference time, so the same model can take a request about routing a document or selecting a compiler configuration without updating its weights for either task. A compiler could therefore use Jev to rank candidates without first collecting runtimes to fit its own cost model.
+
+We ask whether Jev is good enough to take on that role. We give it legal TVM schedules from TenSet or XLA tiles from TpuGraphs and compare its rankings with Random and the results of cost models trained specifically for those compiler decisions. Jev receives the program and its candidates. Only the offline evaluator sees the recorded runtimes. We look at both the quality of its first choice and whether its shortlist contains a fast implementation, and measure how long it takes to decide.
+
+When Jev falls short, we ask which failures can be addressed by giving it more information. We hold the program, candidate pool, and order fixed and vary the explanations of candidate features and graph fields. The ablation measures when those explanations improve selection across workloads. Individual decisions show where the rankings still fail, including cases where Jev puts a fast option on the shortlist but ranks a much slower option first.
+
+% Queue the full-width figure on the first page so it opens page two.
+\begin{figure*}[t]
+  \centering
+  \begin{tikzpicture}[
+    stage/.style={
+      anchor=west, draw=black!45, fill=black!3, rounded corners=2pt,
+      align=center, text width=2.85cm, minimum height=1.25cm, inner xsep=4pt,
+      font=\small
+    },
+    flow/.style={-{Stealth[length=5pt]}, semithick},
+    runtime flow/.style={flow, dashed, draw=black!65}
+  ]
+    \node[stage] (data) at (0,0) {
+      \textbf{Benchmark data}\\
+      TenSet schedules\\
+      TpuGraphs tiles
+    };
+    \node[stage] (input) at (3.5,0) {
+      \textbf{Represent workload}\\
+      Program graph and\\
+      candidate pool
+    };
+    \node[stage] (prepare) at (7,0) {
+      \textbf{Prepare choices}\\
+      Describe fields,\\
+      order or filter
+    };
+    \node[stage, fill=blue!7, draw=blue!55!black] (jev) at (10.5,0) {
+      \textbf{Jev selection}\\
+      Compare options\\
+      and rank a shortlist
+    };
+    \node[stage, fill=black!7] (evaluate) at (14,0) {
+      \textbf{Offline scoring}\\
+      Compare picks with\\
+      the fastest candidate
+    };
+
+    \draw[flow] (data.east) -- (input.west);
+    \draw[flow] (input.east) -- (prepare.west);
+    \draw[flow] (prepare.east) -- (jev.west);
+    \draw[flow] (jev.east) -- (evaluate.west);
+    \draw[runtime flow]
+      (data.south) -- ++(0,-0.55) coordinate (runtimes)
+      -- (runtimes -| evaluate.south)
+      node[midway, fill=white, inner xsep=5pt, font=\small]
+        {Recorded runtimes go directly to the evaluator}
+      -- (evaluate.south);
+  \end{tikzpicture}
+  \caption{Decision pipeline for TVM TenSet and XLA TpuGraphs. Both benchmarks supply a program graph and candidate configurations to the same ranking workflow. The evaluator scores Jev's shortlist using recorded runtimes from the original candidate pool.}
+  \Description{Five boxes run left to right from benchmark data to shared workload representation, choice preparation, Jev selection, and offline scoring. A dashed arrow connects benchmark runtimes directly to offline scoring, bypassing Jev.}
+  \label{fig:pipeline}
+\end{figure*}
+
+\section{Related Work}
+
+\paragraph{Compiler cost models and benchmarks}
+TVM and Ansor use learned cost models to rank tensor schedules and decide which implementations to measure on hardware~\cite{tvm,ansor}. TenSet provides measured schedule runtimes across six hardware platforms and evaluates trained rankers, including a multilayer perceptron (MLP) trained with a ranking loss~\cite{tenset}. For XLA, learned TPU performance models have been used to guide tile-size selection and operator fusion~\cite{tpu-cost}. TpuGraphs pairs XLA computation graphs and compiler configurations with measured TPU runtimes. Its tile benchmark evaluates specialized graph neural networks, including EarlySAGE, which combines tile features with graph node features before message passing~\cite{tpugraphs}.
+
+\paragraph{Typed decision models and APIs}
+TypeSafe calls Jev a System One model. Its Choice endpoint takes the context, question, and allowed answers in a single request and returns a choice with probabilities for the supplied options~\cite{jev}. OpenAI's Decisions API, Microsoft-Decision-1.1, and Perplexity's pplx-decider expose similar interfaces for low-latency decisions~\cite{openai-decisions,microsoft-decisions,perplexity-decisions}. Callers define each task through the request, using the same model across tasks. TypeSafe calls its training method reinforcement learning for calibrated decisions (RLCD)~\cite{jev-rlcd}.
+
+\paragraph{General-purpose models for compiler optimization}
+Cummins et al.\ train a language model to propose LLVM options for code-size reduction~\cite{llm}. ComPilot uses off-the-shelf language models to propose loop transformations and revise them using compiler feedback~\cite{compilot}. To our knowledge, no published study has evaluated Jev for TVM schedule selection or XLA tile selection. We give Jev a fixed set of candidates and score its choices using recorded runtimes.
+
+\section{Decision Pipeline}
+\label{sec:design}
+
+Figure~\ref{fig:pipeline} shows how two compiler benchmarks feed the same decision pipeline. For each program, the benchmark supplies a set of legal configurations and their recorded runtimes. The pipeline turns the program and configurations into a question for Jev, then scores the resulting shortlist offline.
+
+\paragraph{Represent the workload}
+Each benchmark has its own adapter, but both produce the same two inputs. The program graph describes the computation, and the candidate pool describes alternative ways to execute it. A TenSet candidate is a TVM schedule that specifies how to organize the loops. A TpuGraphs candidate is an XLA tile configuration that specifies how to partition the work. The shared representation lets both benchmarks use the same ranking and evaluation stages.
+
+\paragraph{Prepare and rank the choices}
+The preparation stage controls what Jev sees. It can explain the fields in the graph or candidates, reorder the choices, or show a smaller pool. These controls let us test how the same model responds to different presentations of a compiler decision. Jev selects the option that it expects to run fastest, and its probabilities order the remaining choices. If the pool exceeds the size of one question, the pipeline compares groups of candidates and brings their best-ranked options together for a final comparison.
+
+\paragraph{Score against recorded runtimes}
+The dashed path in Figure~\ref{fig:pipeline} carries the runtime measurements directly to the evaluator. The evaluator compares Jev's first choice and its shortlist with the fastest measured configuration in the original pool. Keeping that reference fixed makes it possible to see when filtering helps the model and when it removes a good option.
+
+\subsection{Example Jev Decisions}
+\label{sec:example-decisions}
+
+Both examples use the Choice question \textquotedblleft Which candidate is most likely to have the lowest runtime for this workload?\textquotedblright\ We show two options per workload. Ellipses indicate omitted fields, candidates, or probabilities.
+
+\noindent\begin{minipage}{\columnwidth}
+  \small
+  \hrule\smallskip
+  \textbf{TpuGraphs \enspace Inception-v3 copy kernel}\par\smallskip
+  \textbf{Input.} The graph contains \texttt{parameter} $\to$ \texttt{copy} with shape \texttt{f32[1,7,160,192]}, \ldots\ The choices include output tiles \texttt{[1,1,1,2]} (\texttt{c6}) and \texttt{[1,7,20,2]} (\texttt{c8}), \ldots\par
+  \textbf{Guide added.} Each output bound gives a tile size along one output tensor dimension.\par
+  \textbf{Output.} Naive input yields \texttt{c6} ($p=0.50$). With the guide, Jev picks \texttt{c8} ($p=0.27$). Remaining probabilities omitted.\par
+  \textbf{Offline check.} The normalized time for \texttt{c6} is $25.594\,\mu$s. \texttt{c8} takes $5.862\,\mu$s and is fastest.\par
+  \smallskip\hrule
+\end{minipage}
+
+\medskip
+\noindent\begin{minipage}{\columnwidth}
+  \small
+  \hrule\smallskip
+  \textbf{TenSet \enspace Fused Conv2D, add, and ReLU}\par\smallskip
+  \textbf{Input.} The program specifies a CPU target and convolution weights of shape \texttt{f32[1,1,192,128]}, \ldots\ The choices include schedules whose split factors include \texttt{[2,2,1]} (\texttt{c01}) and \texttt{[1,4,1]} (\texttt{c29}), \ldots\par
+  \textbf{Guide added.} The schedule guide explains how split operations divide loops and how to read their factors.\par
+  \textbf{Output.} Naive input yields \texttt{c01} ($p=0.04$). With the guide, Jev picks \texttt{c29} ($p=0.06$). Remaining probabilities omitted.\par
+  \textbf{Offline check.} \texttt{c01} takes $0.614$\,ms and is fastest. \texttt{c29} takes $13.880$\,ms.\par
+  \smallskip\hrule
+\end{minipage}
+
+\section{Implementation and Evaluation}
+
+\subsection{Experimental Setup}
+
+Our Python evaluation harness prepares benchmark inputs, queries Jev 1.14.0, and scores its choices using recorded runtimes. We use two evaluation scales. The main comparison covers all 676 TpuGraphs XLA tile validation kernels and all 27 distinct ResNet-50 tasks from TenSet on Intel Xeon Platinum-8272. The controlled ablation uses 120 workloads per benchmark so every condition can present its candidates in a single Jev question. TpuGraphs has up to 50 distinct tiles per small-cohort kernel. TenSet uses 50 schedules per workload sampled independently of runtime on Intel Xeon E5-2673 v4. We use long-context mode for TenSet and run each ablation condition three times on the same workloads.
+
+\paragraph{Metrics and baselines}
+Top-1 scores the first choice. Top-5 scores the fastest measured candidate in the first five choices. For workload $i$, let $t_i^*$ be the fastest measured runtime in its original pool and $b_{i,k}$ the best runtime among its first $k$ picks. We report the mean of $100(b_{i,k}/t_i^*-1)$ for TpuGraphs and the mean of $t_i^*/b_{i,k}$ for the TenSet ablation. For the full ResNet-50 comparison, we report the TenSet network-level Top-$k$ score~\cite{tenset}. We divide the sum of task-frequency-weighted minimum runtimes by the sum of weighted runtime proxies for the best of each task's top $k$ picks. Random ranks the original pool uniformly. The published models provide external reference scores from the respective benchmark papers.
+
+\subsection{Comparison with Benchmark Baselines}
+\label{sec:main-results}
+
+Table~\ref{tab:full} reports the best Jev configuration we tested on the larger cohorts. We give Jev two guides, one explaining the candidate features and one explaining the graph fields, and show at most 50 candidates per workload. The filter keeps the largest tiles on TpuGraphs and a structurally diverse set of schedules on TenSet. We use the fastest candidate in the original pool as the runtime reference.
+
+\begin{table*}[t]
+  \caption{Full-cohort comparison. Jev uses both field guides and filtering. Its scores average three repeats. Random uses the original candidate pool.}
+  \label{tab:full}
+  \centering
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{\hspace{2em}}lrr@{}}
+    \toprule
+    \multicolumn{3}{@{}l}{\emph{TpuGraphs validation error (\%, lower is better)}} &
+    \multicolumn{3}{l@{}}{\emph{TenSet ResNet-50 score (higher is better)}} \\
+    \cmidrule(lr){1-3}\cmidrule(lr){4-6}
+    Method & Top-1 & Top-5 & Method & Top-1 & Top-5 \\
+    \midrule
+    Random & 268.4 & 57.6 & Random & 0.1373 & 0.4063 \\
+    Jev with both guides and filtering & 64.9 & 10.7 &
+    Jev with both guides and filtering & 0.1134 & 0.3432 \\
+    EarlySAGE (published) & 10.5 & 3.0 & MLP with ranking loss (published) & 0.8823 & 0.9456 \\
+    \bottomrule
+  \end{tabular*}
+\end{table*}
+
+Jev beats full-pool Random on both TpuGraphs metrics. EarlySAGE has lower errors than Jev on both~\cite{tpugraphs}. On TenSet, both Random and the published ranking MLP score higher than Jev on Top-1 and Top-5~\cite{tenset}.
+
+\subsection{Ablation Design}
+\label{sec:ablation-design}
+
+The naive input contains the program graph and all candidates, with the same shuffled order used in all four conditions. We add either a guide to the candidate features or a specification of the graph fields. The fourth condition adds both. Within each workload, Jev receives the same candidates and answers the same question, so the comparison varies only the descriptions.
+
+\medskip
+\noindent\begin{minipage}{\columnwidth}
+  \captionof{table}{Ablation conditions. Each addition uses the same graph and candidate list as the naive input.}
+  \label{tab:ablation-design}
+  \centering
+  \small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.30\columnwidth}>{\raggedright\arraybackslash}p{0.63\columnwidth}@{}}
+    \toprule
+    Condition & Input and comparison \\
+    \midrule
+    Naive & Program graph and all candidates in a fixed shuffled order. \\
+    \addlinespace[2pt]
+    + Candidate definitions & Explain fields such as tile dimensions or schedule transformations. Compare with naive to test whether describing the choices helps. \\
+    \addlinespace[2pt]
+    + Graph specification & Explain nodes, operand links, and tensor shapes. Compare with naive to test whether describing the workload helps. \\
+    \addlinespace[2pt]
+    + Both guides & Compare with naive for the combined effect and with either guide alone for the effect of adding the second. \\
+    \bottomrule
+  \end{tabular}
+\end{minipage}
+\par\medskip
+
+\subsection{Which Inputs Help Jev?}
+\label{sec:ablation-results}
+
+\paragraph{Candidate definitions on TpuGraphs}
+Adding candidate definitions to the naive input cuts mean Top-1 error from 379.9\% to 91.8\% (Table~\ref{tab:ablation}). After averaging repeats, 108 of 120 kernels improve. The mean number of kernels per repeat where Jev picks a smallest tile falls from 95 to eight. The graph guide alone raises mean Top-1 error to 409.6\%. Using both guides gives 155.3\% error, higher than with the candidate guide alone.
+
+\paragraph{Field guides on TenSet}
+The naive condition has the highest mean Top-1 score, 0.3582. Adding only the graph guide gives the highest mean Top-5 score, 0.6344 versus 0.6293 for the naive input. Adding the candidate guide lowers both mean scores, whether it is used alone or added to the graph guide. The full comparison uses a different cohort and a larger candidate limit after filtering.
+
+\noindent\begin{minipage}{\columnwidth}
+  \captionof{table}{Context ablation on 120 workloads per benchmark. Top-1 shows mean $\pm$ sample standard deviation across three repeats. Top-5 shows the mean.}
+  \label{tab:ablation}
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.25\columnwidth}rrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{TpuGraphs error (\%) $\downarrow$} &
+      \multicolumn{2}{c}{TenSet score $\uparrow$} \\
+    \cmidrule(lr){2-3}\cmidrule(l){4-5}
+    Condition & Top-1 & Top-5 & Top-1 & Top-5 \\
+    \midrule
+    Naive & $379.9 \pm 21.1$ & 26.1 & $0.3582 \pm 0.0045$ & 0.6293 \\
+    + Candidate guide & $91.8 \pm 10.5$ & 4.9 & $0.3218 \pm 0.0021$ & 0.6140 \\
+    + Graph guide & $409.6 \pm 4.1$ & 29.8 & $0.3557 \pm 0.0024$ & 0.6344 \\
+    + Both guides & $155.3 \pm 7.9$ & 5.3 & $0.3319 \pm 0.0076$ & 0.6046 \\
+    \bottomrule
+  \end{tabular}
+\end{minipage}
+\par\medskip
+
+\subsection{Decision Latency}
+
+Decision latency covers input preparation, API requests, and ranking. To measure the effect of sending fewer choices, we keep both guides and compare requests with and without candidate filtering on the small cohorts. On TenSet, filtering from 50 to 10 schedules reduces the mean of the three run medians from 485.7\,ms to 189.1\,ms, a 61\% reduction. Recorded input usage across the three repeats falls from 18.35 million to 7.32 million tokens.
+
+On TpuGraphs, the median over live decisions is about 91\,ms with the full pool and 87\,ms with up to ten tiles. We report medians because one unfiltered run had several stalls, the longest about 3,597\,s. Across the full validation cohort, filtering to at most 50 tiles gives run medians of 104--114\,ms.
+
+\subsection{Qualitative Analysis of Successes and Failures}
+
+We examine two additional workloads from the ablation. For each, the graph, candidates, candidate order, and question are identical across conditions. Only the guides change.
+
+\paragraph{A tile choice improves with the candidate guide and regresses with both}
+On an Inception-v3 kernel containing a convolution, Jev's naive first choice has output bounds $[1,1,2,1]$ and a normalized runtime of $165.35\,\mu$s. Adding the candidate guide moves the first choice to a larger tile, $[1,1,63,1]$, which runs in $12.54\,\mu$s against a pool minimum of $12.10\,\mu$s. The probability assigned to the smaller tile falls from 0.63--0.66 to 0.11--0.14 across the three repeats. Adding the graph guide to the candidate guide sends the smaller tile back to first place in all three repeats, even though the larger tile remains third. The two-guide condition therefore preserves a fast option in the shortlist but loses the Top-1 gain from the candidate guide alone.
+
+\paragraph{The graph guide recovers the best schedule in the shortlist}
+On a TenSet convolution followed by two additions and ReLU, the fastest of 50 schedules runs in $3.21$\,ms. The naive input puts it ninth or tenth in all three repeats. With the graph guide alone, it rises to second, third, or fourth, so the best-of-five runtime improves from $4.55$ to $3.21$\,ms in every repeat. Yet Jev's first choice in all three graph-guide runs takes $84.68$\,ms. Adding the candidate guide keeps that same slow first choice and leaves the fastest schedule in the top five in just one repeat. A tuner that measures five recommendations could recover the fastest schedule with the graph guide alone. A tuner that commits to Jev's first choice would still miss it.
+
+\balance
+\subsection{Limitations}
+
+TpuGraphs selects naturally small search spaces, with 92 of 120 kernels drawn from Inception-v3. TenSet samples schedules on one CPU target. Paired comparisons hold each cohort fixed, and repeated runs hold the input order fixed. Transfer to other programs and hardware remains open. Comparisons with specialized models use published results, and compiler-wide tuning time would also include compiling and measuring the recommended candidates.
+
+\section{Conclusion}
+
+Jev can identify fast compiler configurations from program and candidate descriptions. Its usefulness depends on how those choices are presented and how the compiler uses the ranking. The specialized models reported for TenSet and TpuGraphs scored better than our best Jev configuration on the larger cohorts.
+
+The ablation shows where the input matters. Explaining tile features improved first choices on TpuGraphs. On TenSet, explaining the graph could move the fastest schedule into the shortlist while leaving a much slower schedule in first place. The inspected cases also show that adding a second guide can undo an improvement. Together, the benchmark results and individual choices point to candidate prioritization as a plausible use for Jev when a tuner can measure several recommendations. Using Jev to select a single configuration would require more reliable first choices on the target workloads.
+
+\begin{thebibliography}{99}
+
+\bibitem{tvm}
+Tianqi Chen et al. 2018.
+TVM: An Automated End-to-End Optimizing Compiler for Deep Learning.
+In \emph{OSDI}, 578--594.
+\url{https://www.usenix.org/conference/osdi18/presentation/chen}
+
+\bibitem{ansor}
+Lianmin Zheng et al. 2020.
+Ansor: Generating High-Performance Tensor Programs for Deep Learning.
+In \emph{OSDI}, 863--879.
+\url{https://www.usenix.org/conference/osdi20/presentation/zheng}
+
+\bibitem{tenset}
+Lianmin Zheng, Ruochen Liu, Junru Shao, Tianqi Chen, Joseph E. Gonzalez, Ion Stoica, and Ameer Haj-Ali. 2021.
+TenSet: A Large-scale Program Performance Dataset for Learned Tensor Compilers.
+In \emph{NeurIPS Datasets and Benchmarks}.
+\url{https://openreview.net/forum?id=aIfp8kLuvc9}
+
+\bibitem{tpugraphs}
+Phitchaya Mangpo Phothilimthana, Sami Abu-El-Haija, Kaidi Cao, Bahare Fatemi, Mike Burrows, Charith Mendis, and Bryan Perozzi. 2023.
+TpuGraphs: A Performance Prediction Dataset on Large Tensor Computational Graphs.
+In \emph{NeurIPS Datasets and Benchmarks}.
+\url{https://arxiv.org/abs/2308.13490}
+
+\bibitem{llm}
+Chris Cummins et al. 2023.
+Large Language Models for Compiler Optimization.
+\emph{arXiv:2309.07062}.
+\url{https://arxiv.org/abs/2309.07062}
+
+\bibitem{tpu-cost}
+Samuel J. Kaufman et al. 2021.
+A Learned Performance Model for Tensor Processing Units.
+In \emph{MLSys}.
+\url{https://arxiv.org/abs/2008.01040}
+
+\bibitem{openai-decisions}
+OpenAI. 2026.
+Build more responsive apps with the Decisions API.
+\url{https://openai.com/index/decisions-api/}
+
+\bibitem{microsoft-decisions}
+Microsoft. 2026.
+Deploy and use Microsoft-Decision-1.1 in Microsoft Foundry.
+Microsoft Learn.
+\url{https://learn.microsoft.com/en-us/azure/foundry/foundry-models/how-to/use-foundry-models-microsoft-decision}
+
+\bibitem{perplexity-decisions}
+Perplexity. 2026.
+Decisions Quickstart.
+\url{https://docs.perplexity.ai/docs/decisions/quickstart}
+
+\bibitem{jev-rlcd}
+Diogo Almeida. 2026.
+Introducing System One Models \& Jev.
+TypeSafe AI.
+\url{https://typesafe.ai/blog/introducing-system-one-models-and-jev}
+
+\bibitem{compilot}
+Massinissa Merouani, Islem Kara Bernou, and Riyadh Baghdadi. 2025.
+Agentic Auto-Scheduling: An Experimental Study of LLM-Guided Loop Optimization.
+\emph{arXiv:2511.00592}.
+\url{https://arxiv.org/abs/2511.00592}
+
+\bibitem{jev}
+TypeSafe AI. 2026.
+TypeSafe API reference, System One endpoint.
+\url{https://api.typesafe.ai/redoc}
+
+\end{thebibliography}
+
+\end{document}
