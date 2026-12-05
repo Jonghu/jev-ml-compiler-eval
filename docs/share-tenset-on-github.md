@@ -1,35 +1,40 @@
-# Share the TenSet component through GitHub
+# Share TenSet through the repository ZIP
 
-The TenSet contributor uploads the code and experimental data to GitHub. The
-team submission owner downloads the components, assembles the team ZIP, and
-uploads the final ZIP and report to Gradescope. These are separate roles.
+The TenSet contributor commits the implementation and a compressed export of
+the original experimental data to this repository. The team submission owner
+then uses **Code → Download ZIP**, restores the data, adds the TpuGraphs
+artifacts, and submits the final team ZIP and report. Christian does not submit
+to Gradescope.
 
-The implementation, tests, dependency lockfile, instructions, reviewed TenSet
-CSV tables/plots/provenance, and `report/final-report.pdf` are already tracked in
-this repository. The original prepared inputs and raw run records are excluded
-by `.gitignore`. Pushing source changes or clicking **Code → Download ZIP** does
-not upload or download those originals.
+Code, tests, instructions, reviewed CSV exports, and the report are already
+tracked. Original prepared inputs and raw run records must still be exported
+on the experiment Mac and pushed using the steps below. Updating documentation
+alone does not upload those originals.
 
-Export the original data on the experiment Mac, then attach the bundle to a
-GitHub Release. The release is a **TenSet component handoff**, not a complete
-team submission. The submission owner must also obtain the TpuGraphs artifacts
-and use the team's final report. No fresh paid Jev requests are needed.
+## TenSet contributor: export and push the original data
 
-## TenSet contributor: export on the experiment Mac
-
-Run from the project containing the completed experiments:
+Run from the Mac project containing the completed experiments:
 
 ```bash
 git switch main
 git pull --ff-only origin main
 uv sync --locked --extra tenset
 
-uv run python scripts/package_submission.py \
-  --output dist/TenSet-code-and-experiment-data.zip \
-  --include-experiment-data
+uv run python scripts/export_tenset_repo_data.py \
+  --output-dir submission-data/tenset
+
+git add submission-data/tenset
+uv run pre-commit run --all-files
+git diff --cached --stat
+git commit -m "data: add original TenSet experiment artifacts"
+git push origin main
 ```
 
-The command requires these originals:
+Review the staged paths before committing; only the intended export belongs in
+this data commit. Keep any unrelated local changes and existing experiments.
+Do not use `git add .`, force-push, or add `.env`.
+
+The exporter requires these original Mac artifacts:
 
 ```text
 data/tenset/prepared-w120-c50-s42-metadata.json
@@ -37,106 +42,91 @@ data/tenset/paper-resnet50-platinum/
 results/tenset/context-ablation/
 ```
 
-It validates the required prepared shards, completed run inventories, receipts,
-and referenced cache files. It copies them unchanged under `local-data/` inside
-the ZIP, together with code and reviewed exports. Historical unfiltered
-`results/tenset/paper-resnet50/full/` is also included when present. The ZIP does
-not contain the full CPU source archive, `.env`, or the virtual environment.
-Missing required files cause an error; a lightweight preview is not a substitute.
+It validates the required inputs, completed run inventories, receipts, and
+referenced caches. Historical `results/tenset/paper-resnet50/full/` is included
+when present. The large CPU source archive, credentials, virtual environments,
+and unrelated files are excluded.
 
-The command refuses to overwrite an existing ZIP. To share a later revision,
-choose a new filename and release tag. Preserve the earlier handoff.
+The output contains `manifest.json`, a generated `README.md`, and ordered
+`part-00000.bin`, `part-00001.bin`, … files. These are ordinary tracked binary
+files, each at most **40 MiB**; Git LFS is unnecessary. The manifest records
+part, archive, and original-file hashes. The parts are not standalone ZIPs:
+the restore tool validates and combines them.
 
-After a successful export, create a checksum file:
+To export originals from another project copy, add
+`--data-dir /path/to/original/project`. Existing output directories are never
+overwritten. For an updated export, choose a new versioned directory and update
+the documented `--bundle-dir` path; preserve the earlier export.
 
-```bash
-(
-  cd dist &&
-  shasum -a 256 TenSet-code-and-experiment-data.zip \
-    > TenSet-code-and-experiment-data.zip.sha256
-)
-```
+After the push, confirm on GitHub that `submission-data/tenset/manifest.json`
+and every numbered part are present on `main`. Send the repository link to the
+submission owner. No fresh Jev requests or extra hosting service is needed.
 
-## TenSet contributor: upload the handoff to a GitHub Release
+## Team submission owner: download the repository ZIP
 
-Use either the GitHub website or GitHub CLI. No release or raw-data asset is
-created merely by updating this documentation.
-
-On the website:
-
-1. Open the repository's [Releases page](https://github.com/Jonghu/jev-ml-compiler-eval/releases)
-   and choose **Draft a new release**.
-2. Create a new tag such as `tenset-handoff-2026-12-05` targeting the reviewed
-   source revision. Use `git rev-parse HEAD` to identify the exact revision used
-   to export the ZIP. Do not move an existing tag.
-3. Attach `dist/TenSet-code-and-experiment-data.zip` and its `.sha256` file.
-4. Label it **TenSet component handoff**, explain that the team owner adds
-   TpuGraphs data and finalizes the report, and publish the release.
-5. Share the release URL with the submission owner.
-
-If GitHub CLI is installed and authenticated, the equivalent upload is:
-
-```bash
-gh release create tenset-handoff-2026-12-05 \
-  dist/TenSet-code-and-experiment-data.zip \
-  dist/TenSet-code-and-experiment-data.zip.sha256 \
-  --repo Jonghu/jev-ml-compiler-eval \
-  --target "$(git rev-parse HEAD)" \
-  --title "TenSet component handoff — 2026-12-05" \
-  --notes 'TenSet code, prepared inputs, and original saved experiment outputs for team integration. This is the TenSet component, not the complete team submission. See SUBMISSION.md for offline verification.'
-```
-
-Use a new tag if this one was already used. This command does not overwrite an
-existing release. GitHub CLI is needed only for this upload alternative, not
-for project installation, preprocessing, or offline result analysis. Installation
-and authentication instructions are at [cli.github.com](https://cli.github.com/).
-
-Upload the named ZIP as a release asset rather than adding the large ignored
-data and result directories to Git history. If the asset exceeds GitHub's
-[release asset size limit](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases),
-retain all data and split the archive for transfer instead of omitting evidence.
-
-## Team submission owner: download and verify
-
-Open the shared release URL and download **TenSet-code-and-experiment-data.zip**
-and its checksum file from **Assets**. GitHub's automatic **Source code (zip)**
-does not contain the original experiment data.
-
-The CLI equivalent is:
-
-```bash
-gh release download tenset-handoff-2026-12-05 \
-  --repo Jonghu/jev-ml-compiler-eval \
-  --pattern 'TenSet-code-and-experiment-data.zip*' \
-  --dir tenset-handoff-2026-12-05
-cd tenset-handoff-2026-12-05
-```
-
-From the download directory, verify the checksum:
-
-```bash
-shasum -a 256 -c TenSet-code-and-experiment-data.zip.sha256
-```
-
-Extract the ZIP and open its `jev-ml-compiler-eval/` folder. Install and verify
-without API access:
+1. Open [the repository](https://github.com/Jonghu/jev-ml-compiler-eval) on
+   `main` and choose **Code → Download ZIP**.
+2. Extract it and open the folder containing `pyproject.toml`.
+3. Install dependencies and restore the original data:
 
 ```bash
 uv python install 3.11
 uv sync --locked --extra tenset
-uv run python scripts/replay_tenset_results.py --output-dir results/tenset/replay
+
+uv run python scripts/restore_tenset_data.py \
+  --bundle-dir submission-data/tenset \
+  --output-dir local-data
+```
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first if
+needed. Installation needs network access; restoration is offline and does
+not read `.env` or call Jev. It validates all part, archive, and payload hashes
+before publishing the restored files. The destination must not already exist;
+use a new output path instead of overwriting previous evidence.
+
+The restored inputs and results are:
+
+```text
+local-data/data/tenset/prepared-w120-c50-s42-metadata.json
+local-data/data/tenset/paper-resnet50-platinum/
+local-data/results/tenset/context-ablation/
+```
+
+For verification without retaining an extraction, use
+`uv run python scripts/restore_tenset_data.py --verify-only`. This checks the
+complete payload using temporary disk space. A missing manifest or part means
+the original data export has not been fully committed/downloaded; the reviewed
+CSV tables alone are not a substitute for that export.
+
+## Verify the saved experiments without API access
+
+```bash
+uv run python scripts/replay_tenset_results.py \
+  --output-dir results/tenset/replay
+
 uv run python scripts/summarize_tenset_ablation.py \
   --root local-data/results/tenset/context-ablation \
   --output-dir results/tenset/raw-reanalysis
 ```
 
-Both analyses are offline after dependency installation. Use a new output
-directory for a repeated analysis. Keep the original `local-data/` contents
-unchanged when combining this component with the other workstreams. If using a
-newer team checkout, retain its source and copy the handoff's `local-data/`
-directory into that project without replacing existing artifacts.
+The first command reaggregates the reviewed CSV exports. The second recomputes
+metrics from the original saved rankings and runtime labels. Both are offline
+after installation; neither makes new predictions or needs the CPU archive.
+Use a new output directory for a repeated analysis.
 
-The submission owner adds the other workstream's experimental data, checks the
-combined instructions, and uploads the final team code/data ZIP and final
-report PDF separately. The TenSet contributor's handoff is complete when the
-named release asset is uploaded and the submission owner can download it.
+For fresh local configurations and free preflight from the restored prepared
+inputs, follow [preparation route A](run-tenset-submission.md#preparation-route-a-reuse-the-included-prepared-inputs).
+Historical files retain their original bytes and identities; live resume on a
+different machine is not implied.
+
+## Finish the team submission
+
+The downloaded repository ZIP includes all exported TenSet artifacts once the
+Mac export and commit are complete. No separate TenSet data download is needed.
+The submission owner still adds the TpuGraphs raw experiment data and the
+team's final report, checks the combined instructions, and submits the final
+team code/data ZIP and report PDF separately to Gradescope.
+
+Keep `submission-data/tenset/` in the final project so the restore command
+continues to work. Do not add `.env` or `.venv`. This export supplies the TenSet
+component, not the other workstream's original data.

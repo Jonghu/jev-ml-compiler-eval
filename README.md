@@ -6,21 +6,21 @@ TpuGraphs.
 This repository contains the course project for CS 521: ML and Compilers at the
 University of Illinois Urbana-Champaign.
 
-## TenSet handoff through GitHub
+## TenSet handoff through the repository ZIP
 
 The TenSet contributor uploads the implementation, results, and experiment data
 to GitHub; the team submission owner combines the workstreams and uploads the
 final team ZIP and report to Gradescope. Code, reviewed result tables/plots, and
-the report are tracked in this repository. Original prepared inputs and raw run
-records are ignored by Git and must be shared as a **GitHub Release asset**.
+the report are already tracked. Export the original prepared inputs and raw
+run records on the experiment Mac into ordinary tracked parts under
+`submission-data/tenset/`, then commit and push that directory.
 
 Follow [Share TenSet with the team](docs/share-tenset-on-github.md) to export
-those originals from the experiment Mac and upload
-`TenSet-code-and-experiment-data.zip`. A normal GitHub **Download ZIP** contains
-the tracked files only; it does not contain these local originals. The release
-asset is a TenSet handoff, to be combined with the TpuGraphs artifacts by the
-submission owner. The instructions do not mean that the raw data are already
-uploaded.
+those originals. After the export and push, a normal GitHub **Code → Download
+ZIP** contains the implementation and all exported TenSet data. The teammate
+restores the parts offline, then adds TpuGraphs artifacts for the team
+submission. Instructions alone do not upload the original Mac data; the
+generated manifest and every part must actually be committed.
 
 ## Run the submitted ZIP (TenSet)
 
@@ -40,16 +40,24 @@ offline on the included real experimental CSV exports. It verifies and
 reaggregates **2,601 saved decisions in 24 runs** and regenerates comparison
 plots. It does not make new Jev predictions or synthesize benchmark data.
 
+For the original saved inputs and raw predictions, restore the committed parts
+and reanalyze them without an API key or another dataset download:
+
+```bash
+uv run python scripts/restore_tenset_data.py --output-dir local-data
+uv run python scripts/summarize_tenset_ablation.py \
+  --root local-data/results/tenset/context-ablation \
+  --output-dir results/tenset/raw-reanalysis
+```
+
 - [Submission contents and quick verification](SUBMISSION.md)
 - [Download TenSet, preprocess from zero, and run a fresh experiment](docs/run-tenset-submission.md)
 - [Export original TenSet data for the GitHub handoff](docs/share-tenset-on-github.md)
 
-The detailed guide distinguishes saved-result replay from fresh API execution
-and explains the historical raw-data availability limits. Build the recommended
-TenSet data bundle on the original experiment Mac with `--include-experiment-data`,
-then share it through a GitHub Release for the submission owner.
-The smaller archive containing code and reviewed CSV exports is a lightweight
-replay preview; it does not include the original prepared inputs or API caches.
+The detailed guide distinguishes derived-CSV replay, original-data restoration,
+and fresh API execution. Until the Mac export is pushed, a repository download
+contains the reviewed CSV exports but not the original prepared inputs or API
+caches. See [the tracked data layout](submission-data/README.md).
 The submission owner uploads the report PDF and combined code/experimental-data
 ZIP separately on Gradescope, as described in [the submission instructions](SUBMISSION.md).
 

@@ -1,124 +1,119 @@
-# CS 521 submission: TenSet execution and experimental data
+# CS 521: TenSet code and experimental data
 
-The TenSet contributor's responsibility is to upload the implementation and
-experimental data to GitHub. The team submission owner downloads the workstreams,
-assembles the final team ZIP, and submits it and the report to Gradescope. See
-[the GitHub handoff instructions](docs/share-tenset-on-github.md) for the original
-Mac's data export and the teammate's download steps. A TenSet handoff is not the
-complete team submission; it does not supply the TpuGraphs raw experiment data.
+The TenSet contributor uploads code and original experimental data to this
+repository. The team submission owner downloads the repository using
+**Code → Download ZIP**, combines the workstreams, and submits the final team
+ZIP and report to Gradescope. Follow
+[the handoff instructions](docs/share-tenset-on-github.md) for the original
+Mac's export and targeted data commit.
 
-The extracted ZIP is an executable Python project. Use Python 3.11 and
-[uv](https://docs.astral.sh/uv/getting-started/installation/). It does not
-require a `.git` directory, private-repository access, a notebook, native TVM,
-or a GPU for the TenSet workflow.
+Code and reviewed real CSV exports are already tracked. The original data are
+included in a repository download only after the Mac export has been committed
+under `submission-data/tenset/`. These instructions do not create or upload
+that data by themselves. The TenSet component does not include TpuGraphs raw
+experiment data.
 
-## Submit the report and code/data separately
+## Run the downloaded repository ZIP
 
-The handout calls for two separate Gradescope submissions:
-
-- A report PDF with at most five pages of main text in the two-column
-  `acmart` ASPLoS format; references and appendices do not count toward that
-  page limit.
-- A ZIP containing working code, experimental data, and commands to run it.
-  Export TenSet's original data with `--include-experiment-data` as described
-  below, then combine it with the other workstream's data for the team ZIP.
-
-A report copy inside the ZIP does not replace the separate report upload.
-
-## Quick verification with the included experimental data
-
-Open a terminal in the extracted project directory:
+Extract the ZIP and open the folder containing `pyproject.toml`. Use Python
+3.11 and [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```bash
 uv python install 3.11
 uv sync --locked --extra tenset
-uv run python scripts/replay_tenset_results.py --output-dir results/tenset/replay
-```
 
-Dependency installation needs network access. After installation, the replay
-uses the included real saved CSV data offline. It needs no API key, CPU dataset
-download, or network connection. Add `--no-plots` to skip plot generation.
+uv run python scripts/restore_tenset_data.py \
+  --bundle-dir submission-data/tenset \
+  --output-dir local-data
 
-Expected console fields include `status: verified_aggregate_replay`,
-`api_requests_made: 0`, and counts of **2,601 decisions, 24 runs, and eight
-phase/variant groups**. Generated files in `results/tenset/replay/` include
-reaggregated run/variant and paired-comparison CSVs, `replay-summary.json`, and
-small/full comparison plots. Use a new output directory or the explicit
-`--overwrite` option for another replay.
+uv run python scripts/replay_tenset_results.py \
+  --output-dir results/tenset/replay
 
-This verifies hashes and recomputes aggregates from saved per-workload metric
-rows. It is not a new Jev inference run, a reconstruction of raw API responses,
-or an independent remeasurement of CPU runtimes. Published Random-reference
-values are carried as reported references rather than regenerated predictions.
-
-## Included materials
-
-| Material | Location |
-|---|---|
-| Implementation and executable command-line tools | `src/jev_compiler_eval/`, `scripts/` |
-| Reproducible Python dependencies | `pyproject.toml`, `uv.lock`, `.python-version` |
-| Automated tests and explicitly labelled test fixtures | `tests/` |
-| Real reviewed TenSet experimental data, plots, and provenance | [`docs/results/tenset/`](docs/results/tenset/README.md) |
-| Context-ablation data replayed by the quick command | [`docs/results/tenset/context-ablation/`](docs/results/tenset/context-ablation/README.md) |
-| Final report and its LaTeX source | [`report/final-report.pdf`](report/final-report.pdf), `report/main.tex` |
-| From-zero dataset preparation, fresh execution, and packaging instructions | [`docs/run-tenset-submission.md`](docs/run-tenset-submission.md) |
-
-The replay covers the completed context study: seven conditions with three
-repeats on 120 workloads × 50 schedules, plus three filtered A5 repeats on all
-27 ResNet-50 task pools. Other reviewed TenSet studies are included as
-historical experimental exports; the quick replay does not claim to rerun all
-their analyses. Test fixtures are separate from the real experimental CSV data.
-
-## Download and run from the original dataset
-
-The [full instructions](docs/run-tenset-submission.md) provide two preparation
-routes. A full-data ZIP can generate new local configurations directly from
-its included prepared inputs, without downloading the CPU archive. Alternatively,
-download the official TenSet CPU v3.3 archive and rebuild the E5 cohort and
-complete ResNet-50 pools from zero. Both routes verify scientific identities
-before the free request preflight. There is no separately obtained
-`metadata.json`: source preparation builds program metadata from the registry.
-
-Fresh Jev inference requires the user's own TypeSafe API key and explicit
-`--execute` flags. It can incur charges, and fresh responses may differ from
-the saved results. An API key is unnecessary for installation, the submitted
-saved-result replay, source preprocessing, cost preflight, or the test suite.
-
-## Original raw experiment artifacts
-
-The recommended TenSet handoff is built with `--include-experiment-data`
-from the original experiment Mac. It contains the prepared input shards,
-per-decision predictions, immutable receipts, and raw request/response caches
-under `local-data/`, with unchanged bytes and manifest hashes. The original
-CPU archive remains an external download.
-
-The smaller standard ZIP contains code and reviewed **derived experimental
-data** for a lightweight replay preview. A ZIP built without the original Mac
-artifacts cannot claim to include the original prepared inputs or API caches.
-
-Historical manifests retain their original paths and implementation identities.
-They are evidence for inspection, not a promise that the old frozen execution
-can resume on another machine. The from-zero workflow creates a new local
-preparation and configuration instead of rewriting historical provenance.
-
-If the ZIP includes `local-data/results/tenset/context-ablation/`, recompute
-per-decision metrics and summaries directly from the raw saved rankings and
-runtime labels:
-
-```bash
 uv run python scripts/summarize_tenset_ablation.py \
   --root local-data/results/tenset/context-ablation \
   --output-dir results/tenset/raw-reanalysis
 ```
 
-This raw-result reanalysis is offline and does not require the original Mac
-paths, the CPU archive, or an API key. It is separate from live resume and from
-the derived-CSV replay. Before the final upload, the team submission owner
-combines this code and original TenSet data with the other workstream's artifacts.
-See the [GitHub handoff](docs/share-tenset-on-github.md) and
-[packaging instructions](docs/run-tenset-submission.md#package-the-submission).
+Dependency installation needs network access. Restoration and both analyses
+run offline without Git, an API key, native TVM, a GPU, or the full CPU dataset
+archive. Restoration validates part, archive, and payload hashes and refuses
+to overwrite an existing `local-data/` directory. Use a new output path for a
+repeat extraction and adjust subsequent paths accordingly.
 
-## Tests without Git
+If `submission-data/tenset/manifest.json` or a numbered part is absent, the
+original Mac export must be completed and pushed first. The CSV replay still
+works independently, but does not establish that the raw artifacts are present.
+
+## What the analyses verify
+
+The replay verifies published hashes and reaggregates **2,601 saved decisions
+in 24 runs and eight phase/variant groups**. Its output includes
+`replay-summary.json`, aggregate and paired CSVs, and comparison plots. It
+reports `status: verified_aggregate_replay` and `api_requests_made: 0`.
+Add `--no-plots` to skip plotting, or choose a new output directory for another
+replay.
+
+Raw reanalysis recomputes metrics from saved rankings and runtime labels in
+the restored experiment bundle. It does not require the original Mac paths.
+Neither command produces new Jev responses or remeasures CPU runtimes. Random
+reference values in the derived replay remain reported references rather than
+regenerated predictions.
+
+The replayed study contains seven conditions with three repeats on 120
+workloads × 50 schedules, plus three filtered A5 repeats on all 27 ResNet-50
+task pools. Other reviewed TenSet studies remain available as historical
+exports; the quick replay does not claim to rerun every historical analysis.
+
+## Included material
+
+| Material | Location |
+|---|---|
+| Implementation and command-line tools | `src/jev_compiler_eval/`, `scripts/` |
+| Locked Python dependencies | `pyproject.toml`, `uv.lock`, `.python-version` |
+| Tests and explicitly labelled fixtures | `tests/` |
+| Reviewed real experimental CSVs, plots, and provenance | [`docs/results/tenset/`](docs/results/tenset/README.md) |
+| Original TenSet data parts, after the Mac export is committed | [`submission-data/`](submission-data/README.md) |
+| Restored prepared inputs and saved raw experiments | `local-data/data/tenset/`, `local-data/results/tenset/` |
+| Report and LaTeX source | [`report/final-report.pdf`](report/final-report.pdf), `report/main.tex` |
+| Detailed preparation and fresh execution | [TenSet run guide](docs/run-tenset-submission.md) |
+
+## Prepare a fresh local study
+
+The [run guide](docs/run-tenset-submission.md) provides two routes. The normal
+repository-ZIP route restores the included prepared inputs and creates new
+local configurations using `--prepared-data-root local-data`. It needs no
+additional dataset download. The alternative source-reconstruction route
+downloads the official TenSet CPU archive and rebuilds the same scientific
+inputs from zero.
+
+Both routes validate workload/candidate inputs and private labels before free
+preflight. Source preparation generates metadata from the dataset registry;
+there is no separate `metadata.json` to obtain. Fresh Jev inference requires
+the user's own TypeSafe key, explicit `--execute`, and credit. Service
+responses may differ from the saved experiment.
+
+Historical data retain unchanged bytes, paths, and execution identities.
+Restoring them enables offline analysis; it does not make old frozen live
+execution resumable on another machine. Fresh configurations and future
+outputs use separate local paths.
+
+## Team submission owner's final uploads
+
+The team owner adds the TpuGraphs original artifacts and finalizes the combined
+project. Preserve `submission-data/tenset/` and the restore instructions in the
+team ZIP. Christian's GitHub handoff is complete after the original data parts
+are committed and the teammate can download and restore them.
+
+The handout calls for two separate Gradescope submissions:
+
+- The final report PDF: at most five pages of main text in two-column
+  `acmart` ASPLoS format, excluding references and appendices.
+- The combined code and experimental-data ZIP with working instructions.
+
+A report copy inside the repository ZIP does not replace the separate report
+upload. Keep credentials and virtual environments out of the final team ZIP.
+
+## Validate without Git hooks
 
 ```bash
 uv run ruff format --check .
@@ -126,5 +121,5 @@ uv run ruff check .
 uv run pytest -q
 ```
 
-Git hooks are for repository development only and are not required to use or
-validate the submitted ZIP.
+Git hooks apply only to repository development. Test fixtures are separate
+from the real experimental evidence.

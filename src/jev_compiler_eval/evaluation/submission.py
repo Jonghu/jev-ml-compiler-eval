@@ -26,6 +26,7 @@ ROOT_FILES = {
     ".python-version",
     ".env.example",
     ".gitignore",
+    ".gitattributes",
     ".pre-commit-config.yaml",
     "AGENTS.md",
     "requirements-tenset-tvm.txt",
@@ -46,6 +47,7 @@ SOURCE_TREES = {
     "examples": {".json", ".md"},
     "docs": {".md", ".json", ".csv", ".png", ".svg", ".pdf", ".pptx"},
     "report": {".tex", ".bib", ".md", ".pdf", ".png", ".svg"},
+    "submission-data": {".md", ".json", ".bin"},
 }
 EXCLUDED_PARTS = {
     "local",
@@ -409,6 +411,10 @@ def package_submission(
     ):
         raise ValueError("max_size_mb must be a finite positive number")
     sources = _source_files(project_root)
+    repository_data = any(
+        name.startswith("submission-data/") and name.endswith(".bin")
+        for name in sources
+    )
     originals_root = Path(data_dir).resolve() if data_dir is not None else project_root
     originals = _experiment_files(originals_root) if include_experiment_data else {}
     for path in sources.values():
@@ -448,6 +454,7 @@ def package_submission(
                 "code_included": any(name.startswith("src/") for name in sources),
                 "reviewed_tenset_experimental_data_included": reviewed,
                 "original_experiment_data_included": bool(originals),
+                "repository_data_bundle_files_included": repository_data,
                 "original_inventory_presence_checked": bool(originals),
                 "raw_scientific_audit_performed_by_packager": False,
                 "portable_frozen_resume_claimed": False,
@@ -455,12 +462,19 @@ def package_submission(
                 "files": files,
                 "manifest_note": (
                     "Hashes cover all listed payload files; the manifest itself "
-                    "is excluded to avoid a self-hash."
+                    "is excluded to avoid a self-hash. The original experiment "
+                    "data flag refers to direct local-data files; repository "
+                    "bundle files are reported separately and require restore."
                 ),
                 "limits": [
                     "Fresh paid Jev responses may differ from historical results.",
-                    "Default data are reviewed derived exports, "
-                    "not original runtime labels or API requests.",
+                    (
+                        "Repository data bundle files are copied unchanged; "
+                        "run scripts/restore_tenset_data.py to verify and unpack them."
+                        if repository_data
+                        else "Default data are reviewed derived exports, "
+                        "not original runtime labels or API requests."
+                    ),
                     "Optional originals retain their absolute-path provenance "
                     "and are not a portable frozen resume state.",
                 ],
@@ -484,6 +498,7 @@ def package_submission(
             "files": len(files),
             "reviewed_tenset_experimental_data_included": reviewed,
             "original_experiment_data_included": bool(originals),
+            "repository_data_bundle_files_included": repository_data,
             "manifest": f"{ARCHIVE_ROOT}/SUBMISSION-MANIFEST.json",
         }
     finally:
