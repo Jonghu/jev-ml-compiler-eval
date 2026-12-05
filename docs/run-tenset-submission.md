@@ -10,10 +10,10 @@ It separates saved-result verification, preparation, and fresh inference:
    original CPU dataset and rebuild those inputs from zero.
 4. Deliberately make fresh, paid Jev requests after reviewing their preflight.
 
-Upload the report PDF separately from the code/experimental-data ZIP on
-Gradescope. The handout's report limit is five pages of main text in two-column
-`acmart` ASPLoS format, excluding references and appendices. A PDF inside this
-ZIP does not replace that separate report submission.
+The team submission owner uploads the report PDF separately from the combined
+code/experimental-data ZIP on Gradescope. The handout's report limit is five
+pages of main text in two-column `acmart` ASPLoS format, excluding references and
+appendices. A PDF inside this ZIP does not replace that separate report submission.
 
 The saved experiment used recorded Intel CPU measurements. Running these
 Python tools on a Mac does not remeasure the kernels on Apple silicon. No GPU,
@@ -307,12 +307,19 @@ unnecessary for the submitted saved-result replay.
 
 ## Package the submission
 
-On the original experiment Mac, build the recommended final ZIP containing
-code, prepared inputs, and saved experimental data:
+The TenSet contributor exports original data from the experiment Mac and shares
+it through GitHub. The team submission owner downloads that handoff, adds the
+other workstream's artifacts, and submits the final team ZIP and report.
+Follow [Share TenSet with the team](share-tenset-on-github.md) for the release
+upload and download commands. The Mac owner does not need to submit to Gradescope.
+
+The following packaging command creates a TenSet code/data bundle. It does not
+add TpuGraphs raw experiment data, so its filename alone does not make it the
+complete team submission:
 
 ```bash
 uv run python scripts/package_submission.py \
-  --output dist/CS521-TenSet-submission-with-experiment-data.zip \
+  --output dist/TenSet-code-and-experiment-data.zip \
   --include-experiment-data
 ```
 
@@ -323,17 +330,16 @@ environments, and unrelated local files. The original CPU ZIP is not bundled.
 The generated package manifest records file hashes and what data were included.
 Existing output ZIPs are not overwritten.
 
-Copy this exact final ZIP to Downloads and upload that file with the project
-submission:
+If a local Downloads copy is useful, copy the bundle without replacing an
+existing file:
 
 ```bash
-cp -n dist/CS521-TenSet-submission-with-experiment-data.zip "$HOME/Downloads/"
+cp -n dist/TenSet-code-and-experiment-data.zip "$HOME/Downloads/"
 ```
 
-The `cp -n` command preserves any existing Downloads copy. If an earlier file
-already has that name, upload the newly generated file from `dist/` directly
-instead. The CPU archive, `.env`, and virtual environment are not submission
-attachments.
+The `cp -n` command preserves any existing Downloads copy. The GitHub handoff
+workflow uploads the newly generated file from `dist/` as a release asset.
+The CPU archive, `.env`, and virtual environment are not submission attachments.
 
 The full-data package requires these original artifacts:
 
