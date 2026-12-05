@@ -13,4 +13,8 @@ source, version, checksums when available, preprocessing commands, selected
 subsets, and train/test split construction in its own committed documentation or
 scripts.
 
+For the completed TenSet experiments, share the original prepared inputs through
+the [GitHub Release handoff](../docs/share-tenset-on-github.md). A normal source
+download does not include this ignored directory.
+
 Do not place API keys, access tokens, or other credentials in this directory.

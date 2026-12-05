@@ -1,5 +1,12 @@
 # CS 521 submission: TenSet execution and experimental data
 
+The TenSet contributor's responsibility is to upload the implementation and
+experimental data to GitHub. The team submission owner downloads the workstreams,
+assembles the final team ZIP, and submits it and the report to Gradescope. See
+[the GitHub handoff instructions](docs/share-tenset-on-github.md) for the original
+Mac's data export and the teammate's download steps. A TenSet handoff is not the
+complete team submission; it does not supply the TpuGraphs raw experiment data.
+
 The extracted ZIP is an executable Python project. Use Python 3.11 and
 [uv](https://docs.astral.sh/uv/getting-started/installation/). It does not
 require a `.git` directory, private-repository access, a notebook, native TVM,
@@ -13,7 +20,8 @@ The handout calls for two separate Gradescope submissions:
   `acmart` ASPLoS format; references and appendices do not count toward that
   page limit.
 - A ZIP containing working code, experimental data, and commands to run it.
-  Build the recommended ZIP with `--include-experiment-data` as described below.
+  Export TenSet's original data with `--include-experiment-data` as described
+  below, then combine it with the other workstream's data for the team ZIP.
 
 A report copy inside the ZIP does not replace the separate report upload.
 
@@ -78,7 +86,7 @@ saved-result replay, source preprocessing, cost preflight, or the test suite.
 
 ## Original raw experiment artifacts
 
-The recommended final submission is built with `--include-experiment-data`
+The recommended TenSet handoff is built with `--include-experiment-data`
 from the original experiment Mac. It contains the prepared input shards,
 per-decision predictions, immutable receipts, and raw request/response caches
 under `local-data/`, with unchanged bytes and manifest hashes. The original
@@ -105,8 +113,9 @@ uv run python scripts/summarize_tenset_ablation.py \
 
 This raw-result reanalysis is offline and does not require the original Mac
 paths, the CPU archive, or an API key. It is separate from live resume and from
-the derived-CSV replay. For the final upload, use the ZIP containing code and
-original experiment data described in the
+the derived-CSV replay. Before the final upload, the team submission owner
+combines this code and original TenSet data with the other workstream's artifacts.
+See the [GitHub handoff](docs/share-tenset-on-github.md) and
 [packaging instructions](docs/run-tenset-submission.md#package-the-submission).
 
 ## Tests without Git

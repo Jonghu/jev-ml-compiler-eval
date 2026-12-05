@@ -17,3 +17,8 @@ The runner refuses to overwrite a nonempty output directory. Use a distinct
 
 Only reviewed aggregate outputs needed by the final report should be committed,
 and only after an explicit team decision.
+
+The reviewed TenSet exports are tracked under `docs/results/tenset/`. To share
+the original predictions, receipts, and caches with the submission owner, use
+the [GitHub Release handoff](../docs/share-tenset-on-github.md); they are not part
+of GitHub's automatic source-code ZIP.

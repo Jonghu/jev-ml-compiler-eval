@@ -6,6 +6,22 @@ TpuGraphs.
 This repository contains the course project for CS 521: ML and Compilers at the
 University of Illinois Urbana-Champaign.
 
+## TenSet handoff through GitHub
+
+The TenSet contributor uploads the implementation, results, and experiment data
+to GitHub; the team submission owner combines the workstreams and uploads the
+final team ZIP and report to Gradescope. Code, reviewed result tables/plots, and
+the report are tracked in this repository. Original prepared inputs and raw run
+records are ignored by Git and must be shared as a **GitHub Release asset**.
+
+Follow [Share TenSet with the team](docs/share-tenset-on-github.md) to export
+those originals from the experiment Mac and upload
+`TenSet-code-and-experiment-data.zip`. A normal GitHub **Download ZIP** contains
+the tracked files only; it does not contain these local originals. The release
+asset is a TenSet handoff, to be combined with the TpuGraphs artifacts by the
+submission owner. The instructions do not mean that the raw data are already
+uploaded.
+
 ## Run the submitted ZIP (TenSet)
 
 Extract the submission ZIP and open a terminal in its project folder. No
@@ -26,15 +42,16 @@ plots. It does not make new Jev predictions or synthesize benchmark data.
 
 - [Submission contents and quick verification](SUBMISSION.md)
 - [Download TenSet, preprocess from zero, and run a fresh experiment](docs/run-tenset-submission.md)
-- [Build the final submission ZIP with original experiment data](docs/run-tenset-submission.md#package-the-submission)
+- [Export original TenSet data for the GitHub handoff](docs/share-tenset-on-github.md)
 
 The detailed guide distinguishes saved-result replay from fresh API execution
 and explains the historical raw-data availability limits. Build the recommended
-final ZIP on the original experiment Mac with `--include-experiment-data`.
+TenSet data bundle on the original experiment Mac with `--include-experiment-data`,
+then share it through a GitHub Release for the submission owner.
 The smaller archive containing code and reviewed CSV exports is a lightweight
 replay preview; it does not include the original prepared inputs or API caches.
-Submit the report PDF and the code/experimental-data ZIP separately on
-Gradescope, as described in [the submission instructions](SUBMISSION.md).
+The submission owner uploads the report PDF and combined code/experimental-data
+ZIP separately on Gradescope, as described in [the submission instructions](SUBMISSION.md).
 
 ## Team
 
