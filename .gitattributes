@@ -1,0 +1,2 @@
+# Keep the experimental archive parts as ordinary bytes in source ZIP downloads.
+submission-data/**/*.bin -filter -diff -merge -text

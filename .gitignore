@@ -9,6 +9,7 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+local-data/
 data/*
 !data/README.md
 results/*

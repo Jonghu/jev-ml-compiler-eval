@@ -150,6 +150,28 @@ def test_default_excludes_workstation_state_and_local_experiments(project, tmp_p
             assert f"{ARCHIVE_ROOT}/{path}" not in names
 
 
+def test_source_package_preserves_ordinary_repository_data_parts(project, tmp_path):
+    """Even a repackaged source ZIP must retain separately restorable bundles."""
+    part = project / "submission-data/tenset/part-00000.bin"
+    part.parent.mkdir(parents=True)
+    payload = b"labelled archive-part fixture\x00\xff"
+    part.write_bytes(payload)
+    _json(project, "submission-data/tenset/manifest.json", {"fixture": True})
+    _write(project, "submission-data/README.md", "Restore instructions\n")
+    _write(project, ".gitattributes", "submission-data/**/*.bin -filter -text\n")
+    result = package_submission(project, tmp_path / "submission.zip")
+    with ZipFile(result["archive"]) as archive:
+        assert (
+            archive.read(f"{ARCHIVE_ROOT}/submission-data/tenset/{part.name}")
+            == payload
+        )
+        assert f"{ARCHIVE_ROOT}/.gitattributes" in archive.namelist()
+        manifest = _manifest(archive)
+        assert manifest["repository_data_bundle_files_included"]
+        assert not manifest["original_experiment_data_included"]
+    assert result["repository_data_bundle_files_included"]
+
+
 @pytest.mark.parametrize("directory", [False, True])
 def test_source_symlinks_are_rejected(project, tmp_path, directory):
     external = tmp_path / ("external" if directory else "external.md")

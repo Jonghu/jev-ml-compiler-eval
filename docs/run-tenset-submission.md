@@ -1,11 +1,11 @@
-# Run and reproduce TenSet from the submitted ZIP
+# Run and reproduce TenSet from the repository ZIP
 
 Start in an extracted copy of the submitted project. This guide does not
 require private GitHub access, `git clone`, a detached checkout, or Git hooks.
 It separates saved-result verification, preparation, and fresh inference:
 
-1. Replay the included real experimental exports offline.
-2. Reanalyze raw saved predictions when the full experiment data are included.
+1. Restore the original data from the tracked parts in the repository ZIP.
+2. Replay real CSV exports or reanalyze raw saved predictions offline.
 3. Prepare a new local study from the included prepared inputs, or download the
    original CPU dataset and rebuild those inputs from zero.
 4. Deliberately make fresh, paid Jev requests after reviewing their preflight.
@@ -42,6 +42,29 @@ Python should report 3.11. `uv run` uses the project environment; activating
 `.venv` manually is unnecessary. Installing the locked dependencies needs
 network access. Do not copy an old `.venv` into the submitted project.
 
+## Restore the original data from the repository ZIP
+
+After the original experiment Mac has exported and committed
+`submission-data/tenset/`, GitHub's **Code → Download ZIP** includes all TenSet
+prepared inputs and raw run artifacts needed for this workflow. Restore them:
+
+```bash
+uv run python scripts/restore_tenset_data.py \
+  --bundle-dir submission-data/tenset \
+  --output-dir local-data
+```
+
+The tool validates the ordered parts, reconstructed archive, and all file
+hashes before publishing the restored data. The destination must not exist;
+choose a new output path for another restoration. No API key, Git checkout,
+special hosting service, or original CPU archive is needed.
+
+If the manifest or a part is missing, the original Mac export has not yet been
+fully committed/downloaded. Follow the
+[Mac export and targeted commit instructions](share-tenset-on-github.md).
+The presence of reviewed CSV tables alone does not prove the originals are
+included. Dependency installation needs network access; restoration is offline.
+
 ## Replay the included results without an API key
 
 ```bash
@@ -70,10 +93,10 @@ reported from the published exports where present rather than reconstructed
 from absent raw requests. Other historical studies remain available in
 [`docs/results/tenset/`](results/tenset/README.md), separately from this replay.
 
-## Reanalyze original saved predictions from the full-data ZIP
+## Reanalyze original saved predictions
 
-The recommended final ZIP includes the original experiment outputs under
-`local-data/`. Recompute their metrics from saved rankings and runtime labels:
+Restoration writes the original experiment outputs under `local-data/`.
+Recompute their metrics from saved rankings and runtime labels:
 
 ```bash
 uv run python scripts/summarize_tenset_ablation.py \
@@ -83,13 +106,12 @@ uv run python scripts/summarize_tenset_ablation.py \
 
 This stronger check runs offline without the original Mac paths, `.env`, an
 API key, or the CPU archive. It does not make new Jev predictions. It requires
-the original experiment artifacts supplied through `--include-experiment-data`;
-they are absent from the lightweight replay-preview ZIP.
+the original artifacts restored from the complete committed parts.
 
 ## Preparation route A: reuse the included prepared inputs
 
-Use this route with the full-data ZIP to prepare a fresh local execution
-without downloading or extracting the large CPU archive:
+After restoration, use this route to prepare a fresh local execution without
+downloading or extracting the large CPU archive:
 
 ```bash
 uv run python scripts/prepare_tenset_reproduction.py \
@@ -307,85 +329,32 @@ unnecessary for the submitted saved-result replay.
 
 ## Package the submission
 
-The TenSet contributor exports original data from the experiment Mac and shares
-it through GitHub. The team submission owner downloads that handoff, adds the
-other workstream's artifacts, and submits the final team ZIP and report.
-Follow [Share TenSet with the team](share-tenset-on-github.md) for the release
-upload and download commands. The Mac owner does not need to submit to Gradescope.
+Christian's handoff is the ordinary repository ZIP after the original TenSet
+data have been exported, committed, and pushed under `submission-data/tenset/`.
+Use the [handoff instructions](share-tenset-on-github.md) for the targeted Mac
+data commit. The original `data/` and `results/` directories remain ignored;
+the committed parts carry their validated contents.
 
-The following packaging command creates a TenSet code/data bundle. It does not
-add TpuGraphs raw experiment data, so its filename alone does not make it the
-complete team submission:
+The team submission owner uses **Code → Download ZIP**, restores and verifies
+the TenSet data with the commands above, adds the TpuGraphs original artifacts,
+and finalizes the team's report and combined code/data ZIP. The Mac owner does
+not need to submit to Gradescope. Keep `submission-data/tenset/` and the restore
+instructions in the combined project so the included data remain usable without
+another download.
 
-```bash
-uv run python scripts/package_submission.py \
-  --output dist/TenSet-code-and-experiment-data.zip \
-  --include-experiment-data
-```
+This TenSet export does not add the other workstream's raw data. A source ZIP
+downloaded before the Mac data commit contains only the existing code and
+reviewed derived exports; it is not evidence that the original inputs or
+predictions have been uploaded.
 
-The packager works without Git. It includes allowlisted source, scripts,
-dependency lockfiles, tests, report material, and reviewed real TenSet
-experimental CSVs/plots/provenance. It excludes `.git`, `.env`, virtual
-environments, and unrelated local files. The original CPU ZIP is not bundled.
-The generated package manifest records file hashes and what data were included.
-Existing output ZIPs are not overwritten.
+Restored historical artifacts keep their original bytes and absolute-path
+provenance. Offline reanalysis does not need those old paths. To execute on a
+new machine, generate fresh local configurations using preparation route A
+instead of rewriting frozen historical identities.
 
-If a local Downloads copy is useful, copy the bundle without replacing an
-existing file:
-
-```bash
-cp -n dist/TenSet-code-and-experiment-data.zip "$HOME/Downloads/"
-```
-
-The `cp -n` command preserves any existing Downloads copy. The GitHub handoff
-workflow uploads the newly generated file from `dist/` as a release asset.
-The CPU archive, `.env`, and virtual environment are not submission attachments.
-
-The full-data package requires these original artifacts:
-
-```text
-data/tenset/prepared-w120-c50-s42-metadata.json
-data/tenset/paper-resnet50-platinum/        # index, preparation state, referenced shards
-results/tenset/context-ablation/           # frozen study, config, runs, receipts, caches
-```
-
-Historical `results/tenset/paper-resnet50/full/` is included if present. The
-full-data option fails if required original artifacts are missing, rather than
-silently producing a partial archive. To read these files from another project
-copy, add `--data-dir /path/to/original/project` along with
-`--include-experiment-data`.
-
-For a lightweight code-and-derived-data preview on a machine without the
-original artifacts, build a separate archive:
-
-```bash
-uv run python scripts/package_submission.py \
-  --output dist/CS521-TenSet-replay-preview.zip
-```
-
-That preview supports the free CSV replay but does not contain the original
-prepared input data, predictions, or API caches. It is not the recommended
-final archive. A preview built in the cloud must not be labelled as the full
-original-data submission.
-
-Original artifacts are placed under `local-data/` with unchanged bytes and
-manifest hashes. Their absolute historical Mac paths are preserved as
-provenance. Inspecting these artifacts does not require rewriting their paths;
-resuming their old frozen execution on another machine is not supported by this
-packaging operation. Use the from-zero commands to make a new portable local
-preparation. Freshly reconstructed inputs do not substitute for missing
-historical responses in the original-data package.
-
-After extracting the final ZIP, follow the
-[raw-result reanalysis command](#reanalyze-original-saved-predictions-from-the-full-data-zip)
-to recompute metrics from the original saved rankings and runtime labels.
-The source artifacts remain unchanged; the new summaries are written outside
-`local-data/`. The lightweight preview instead supports the derived-CSV replay.
-
-No size cap is assumed for this workflow. Review the generated manifest and
-reported archive size before uploading; all required experiment files remain
-included. Do not send the API key, `.env`, or a development virtual environment
-with the report.
+Keep credentials, virtual environments, and the large external CPU source
+archive out of the final team ZIP. No new Jev calls are needed to export,
+restore, reanalyze, or hand off the completed experiment.
 
 ## Check the code without Git hooks
 
@@ -407,9 +376,9 @@ for executing or validating a submission ZIP.
 - Saved-result replay verifies the included derived exports and their aggregate
   arithmetic. It does not independently reconstruct missing original API
   responses, runtime measurements, or request timing.
-- Original raw predictions/caches/prepared inputs are available in the ZIP only
-  when the author supplies them through `--include-experiment-data`. The
-  reviewed CSVs remain real experimental data in the standard package.
+- Original prepared inputs, predictions, receipts, and caches are included
+  after the experiment Mac exports and commits every data part. Restoration
+  verifies their bytes; the reviewed CSV exports are already tracked.
 - Source preprocessing can be repeated from the official CPU archive without
   legacy TVM. Large upstream downloads, available storage, and external API
   access remain separate prerequisites for fresh inference.
