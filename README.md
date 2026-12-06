@@ -6,6 +6,61 @@ TpuGraphs.
 This repository contains the course project for CS 521: ML and Compilers at the
 University of Illinois Urbana-Champaign.
 
+## TenSet handoff through the repository ZIP
+
+The TenSet contributor uploads the implementation, results, and experiment data
+to GitHub; the team submission owner combines the workstreams and uploads the
+final team ZIP and report to Gradescope. Code, reviewed result tables/plots, and
+the report are already tracked. Export the original prepared inputs and raw
+run records on the experiment Mac into ordinary tracked parts under
+`submission-data/tenset/`, then commit and push that directory.
+
+Follow [Share TenSet with the team](docs/share-tenset-on-github.md) to export
+those originals. After the export and push, a normal GitHub **Code → Download
+ZIP** contains the implementation and all exported TenSet data. The teammate
+restores the parts offline, then adds TpuGraphs artifacts for the team
+submission. Instructions alone do not upload the original Mac data; the
+generated manifest and every part must actually be committed.
+
+## Run the submitted ZIP (TenSet)
+
+Extract the submission ZIP and open a terminal in its project folder. No
+private GitHub access, Git checkout, API key, or TenSet download is needed to
+recompute the saved experimental aggregates:
+
+```bash
+uv python install 3.11
+uv sync --locked --extra tenset
+uv run python scripts/replay_tenset_results.py --output-dir results/tenset/replay
+```
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first if
+needed. Dependency installation needs network access; the replay itself runs
+offline on the included real experimental CSV exports. It verifies and
+reaggregates **2,601 saved decisions in 24 runs** and regenerates comparison
+plots. It does not make new Jev predictions or synthesize benchmark data.
+
+For the original saved inputs and raw predictions, restore the committed parts
+and reanalyze them without an API key or another dataset download:
+
+```bash
+uv run python scripts/restore_tenset_data.py --output-dir local-data
+uv run python scripts/summarize_tenset_ablation.py \
+  --root local-data/results/tenset/context-ablation \
+  --output-dir results/tenset/raw-reanalysis
+```
+
+- [Submission contents and quick verification](SUBMISSION.md)
+- [Download TenSet, preprocess from zero, and run a fresh experiment](docs/run-tenset-submission.md)
+- [Export original TenSet data for the GitHub handoff](docs/share-tenset-on-github.md)
+
+The detailed guide distinguishes derived-CSV replay, original-data restoration,
+and fresh API execution. Until the Mac export is pushed, a repository download
+contains the reviewed CSV exports but not the original prepared inputs or API
+caches. See [the tracked data layout](submission-data/README.md).
+The submission owner uploads the report PDF and combined code/experimental-data
+ZIP separately on Gradescope, as described in [the submission instructions](SUBMISSION.md).
+
 ## Team
 
 - Jung In Chang (`jichang2@illinois.edu`)
@@ -48,6 +103,20 @@ Top-5 deficit. The published MLP + Ranking loss reference is **0.8823 / 0.9456**
 its original inventory and checkpoint remain unverified. The network metric
 differs from the earlier workload-prefix metrics.
 
+The [controlled context-ablation study](docs/results/tenset/context-ablation/README.md)
+is complete: seven conditions with three fresh repeats on the frozen E5
+120-workload, 50-schedule cohort, plus three repeats of filtered A5 on all
+27 ResNet-50 task pools. Naive input has the highest small-study mean Top-1
+score (0.3582 versus the saved Random draw's 0.3324); additional descriptions
+do not provide consistent gains. The new filtered network scores are
+**0.1134 / 0.3432**, below the current Random-42 reference's
+**0.1373 / 0.4063**. These are separate from the historical Random-0 comparison
+above. All 2,601 requests were live, with an estimated **$5.04 in input cost**
+at the recorded assumed rate. The
+[ablation guide](docs/run-tenset-context-ablation.md) documents offline
+preflight, paid execution, resume, and result sharing. The TenSet structural
+diversity filter differs from TpuGraphs' large-tile heuristic.
+
 The TpuGraphs pipeline is included in this tree. Its logged full `tile:xla`
 validation experiment covers **676 kernels from seven programs**, with
 1,038,376 deduplicated configurations. Jev has higher mean Top-1 error than
@@ -55,11 +124,12 @@ Random (413.6% versus 268.4%) and lower Top-5 error (48.9% versus 57.6%). See
 the [experiment log](docs/runlog.md); these are logged RQ2 results, not a new
 independent raw-bundle audit.
 
-Remaining work includes concrete TenSet tensor/schedule case narratives,
-the consolidated RQ2/team report, metric reconciliation and final review. The
-[finish guide](docs/run-tenset-finish-rq1.md) distinguishes those steps from
-reproduction commands for already completed paid runs. Offline analysis uses
-the saved prepared data and result bundles; further Jev runs require credentials.
+The compiled [final report](report/final-report.pdf) and its
+[LaTeX source](report/main.tex) are included. The earlier
+[finish guide](docs/run-tenset-finish-rq1.md) records historical analysis and
+case-study follow-ups; it is not a prerequisite for running the submission.
+Use [SUBMISSION.md](SUBMISSION.md) for the current code/data ZIP workflow.
+Offline analysis uses saved experimental data; fresh Jev runs require credentials.
 The [ResNet-50 guide](docs/run-tenset-paper-resnet50.md) documents preparation,
 offline preflight and optional reproduction. Preserve each historical run's
 code/data hashes: merged implementation changes do not turn an old frozen
@@ -81,7 +151,17 @@ Install the project and development dependencies:
 uv sync
 ```
 
-Install the required Git pre-commit hook:
+Check formatting, lint, and tests directly, including from an extracted ZIP:
+
+```bash
+uv run ruff format --check .
+uv run ruff check .
+uv run pytest -q
+```
+
+### Git development only
+
+For a Git checkout, install the required pre-commit hook:
 
 ```bash
 uv run pre-commit install
@@ -109,7 +189,7 @@ To compare Random and Jev, create `.env` from the example and set a TypeSafe API
 key:
 
 ```bash
-cp .env.example .env
+if [ ! -e .env ]; then cp .env.example .env; fi
 ```
 
 ```dotenv
@@ -143,8 +223,12 @@ docs/                     Interfaces, configuration, protocol, and status
 
 ## Documentation
 
+- [Submitted-ZIP instructions and experimental-data inventory](SUBMISSION.md)
+- [ZIP-first TenSet replay, source preparation, and fresh execution](docs/run-tenset-submission.md)
 - [TenSet completed runs and reviewed results](docs/tenset-runlog.md)
 - [Completed TenSet 16/32/50 candidate-size results](docs/results/tenset/size-sweep/README.md)
+- [Completed TenSet context, order, and filtering ablation](docs/results/tenset/context-ablation/README.md)
+- [Context-ablation execution, cost preflight, and sharing guide](docs/run-tenset-context-ablation.md)
 - [Completed main-paper ResNet-50 comparison and reproduction guide](docs/run-tenset-paper-resnet50.md)
 - [Main-paper protocol and metric source audit](docs/tenset-paper-protocol.md)
 - [Finish the Jev-versus-Random RQ1 analyses](docs/run-tenset-finish-rq1.md)

@@ -1,5 +1,11 @@
 # Completed TenSet ResNet-50 evaluation and reproduction guide
 
+For a submitted ZIP or a fresh machine, use the
+[ZIP-first reproduction guide](run-tenset-submission.md). It rebuilds local
+inputs and generates new paper-runner configurations without private GitHub
+access or a detached checkout. The historical checkout/resume section below
+applies only to the original run and is unnecessary for the saved-result replay.
+
 This extension targets one column of the main paper's Section 5.2/Table 4:
 ResNet-50, batch 1, input `(1, 3, 224, 224)`, using recorded Platinum-8272
 measurements. The published **MLP + Ranking loss** reference is **0.8823
