@@ -144,6 +144,7 @@ class AblationChoiceModel(JevTournamentModel):
                 alias: candidate.configuration
                 for alias, candidate in zip(aliases, presented, strict=True)
             },
+            [],
         )
 
 

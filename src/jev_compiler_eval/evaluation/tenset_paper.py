@@ -171,7 +171,7 @@ def _scenario_cost(case, config, *, largest):
 
     planner = JevTournamentModel.__new__(JevTournamentModel)
     BaseDecisionModel.__init__(planner, config)
-    state, _, pool, _, configurations = planner._prepare_inputs(
+    state, _, pool, _, configurations, _ = planner._prepare_inputs(
         case.workload, case.candidates
     )
     state_tokens = planner._tokens(_compact_json_length(state))
