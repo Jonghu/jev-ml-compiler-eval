@@ -1,4 +1,4 @@
-# CS 521: TenSet code and experimental data
+# CS 521: Code and experimental data
 
 The TenSet contributor uploads code and original experimental data to this
 repository. The team submission owner downloads the repository using
@@ -103,6 +103,21 @@ The team owner adds the TpuGraphs original artifacts and finalizes the combined
 project. Preserve `submission-data/tenset/` and the restore instructions in the
 team ZIP. Christian's GitHub handoff is complete after the original data parts
 are committed and the teammate can download and restore them.
+
+Stage these two files at the following paths in the combined ZIP, relative to
+`pyproject.toml`:
+
+| TpuGraphs artifact | Destination in the team ZIP |
+|---|---|
+| Official `tile:xla` validation archive | `data/tpugraphs/archives/npz_tile_xla_valid.tar` |
+| Saved small and full ablation results archive | `submission-data/tpugraphs/tpugraphs-ablation-2026-11-25.zip` |
+
+Copy the validation archive from the dataset downloader's default destination
+and the saved archive from `results/tpugraphs/tpugraphs-ablation-2026-11-25.zip`
+on the experiment machine. Add both explicitly to the final ZIP. GitHub's
+repository download and the TenSet packaging workflow omit these local
+TpuGraphs artifacts. Verify the staged ZIP using the [TpuGraphs offline replay
+instructions](docs/tpugraphs.md#replay-the-saved-report-results).
 
 The handout calls for two separate Gradescope submissions:
 
