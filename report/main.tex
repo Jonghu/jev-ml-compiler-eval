@@ -137,6 +137,23 @@ Both examples use the Choice question \textquotedblleft Which candidate is most 
 
 \section{Implementation and Evaluation}
 
+\subsection{Evaluation Harness}
+
+The Python dataset adapters convert TenSet schedules and TpuGraphs tiles into
+\texttt{EvaluationCase} objects. Each case stores the program in a
+\texttt{Workload}, the legal choices as \texttt{Candidate} objects, and their
+measurements as \texttt{RuntimeRecord} objects keyed by candidate ID. The runner
+passes only the workload and candidates to the ranker.
+
+\texttt{JevTournamentModel} assigns opaque aliases to the choices and builds
+Choice requests from the program and candidate features. For the controlled
+ablation, the input definitions vary the two field guides while keeping the
+candidate pool and seeded order fixed. The \texttt{run\_experiment} entry point
+loads the dataset and model specified by the experiment configuration, validates
+the returned ranking, and uses recorded runtimes to score it against the
+original pool. The runner writes per-workload predictions and aggregate metrics
+for analysis.
+
 \subsection{Experimental Setup}
 
 Our Python evaluation harness prepares benchmark inputs, queries Jev 1.14.0, and scores its choices using recorded runtimes. We use two evaluation scales. The main comparison covers all 676 TpuGraphs XLA tile validation kernels and all 27 distinct ResNet-50 tasks from TenSet on Intel Xeon Platinum-8272. The controlled ablation uses 120 workloads per benchmark so every condition can present its candidates in a single Jev question. TpuGraphs has up to 50 distinct tiles per small-cohort kernel. TenSet uses 50 schedules per workload sampled independently of runtime on Intel Xeon E5-2673 v4. We use long-context mode for TenSet and run each ablation condition three times on the same workloads.

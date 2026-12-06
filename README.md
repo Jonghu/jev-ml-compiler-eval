@@ -61,6 +61,31 @@ caches. See [the tracked data layout](submission-data/README.md).
 The submission owner uploads the report PDF and combined code/experimental-data
 ZIP separately on Gradescope, as described in [the submission instructions](SUBMISSION.md).
 
+## Run TpuGraphs from the submitted ZIP
+
+From the extracted project folder, install the locked Python environment and
+prepare the official TpuGraphs `tile:xla` validation split:
+
+```sh
+uv python install 3.11
+uv sync --locked
+uv run python scripts/download_tpugraphs.py --splits valid
+uv run python scripts/run_experiment.py --config experiments/tpugraphs/tile-valid-random-smoke-test.yaml
+```
+
+The download script verifies the archive checksum and extracts 676 kernel
+files. It reuses the archive in `data/tpugraphs/archives/` when included in the
+submission. The dataset adapter preprocesses the NPZ files during execution,
+normalizing runtimes, merging duplicate configurations, and constructing the
+model inputs. The Random-only smoke test evaluates the 120 small kernels
+without credentials or TPU hardware.
+
+To verify the saved Jev results in Tables 1 and 3, run the offline reanalysis
+commands in the [TpuGraphs run guide](docs/tpugraphs.md#replay-the-saved-report-results).
+The guide also gives the [fresh Jev commands](docs/tpugraphs.md#run-the-report-experiments-with-jev),
+which require a TypeSafe API key and use separate result and cache directories
+from the saved runs.
+
 ## Team
 
 - Jung In Chang (`jichang2@illinois.edu`)
@@ -117,12 +142,13 @@ at the recorded assumed rate. The
 preflight, paid execution, resume, and result sharing. The TenSet structural
 diversity filter differs from TpuGraphs' large-tile heuristic.
 
-The TpuGraphs pipeline is included in this tree. Its logged full `tile:xla`
-validation experiment covers **676 kernels from seven programs**, with
-1,038,376 deduplicated configurations. Jev has higher mean Top-1 error than
-Random (413.6% versus 268.4%) and lower Top-5 error (48.9% versus 57.6%). See
-the [experiment log](docs/runlog.md); these are logged RQ2 results, not a new
-independent raw-bundle audit.
+The final TpuGraphs comparison covers **676 `tile:xla` validation kernels from
+seven programs**, with 1,038,376 deduplicated configurations. With both field
+guides and up to 50 tiles shown per kernel, Jev averages **64.9% Top-1** and
+**10.7% Top-5 error** across three repeats. Full-pool Random gives **268.4%**
+and **57.6%**, respectively. The [ablation run log](docs/tpugraphs-ablation-runlog.md)
+records these results and the controlled 120-kernel study. The earlier unfiltered
+tournament is documented in the [experiment log](docs/runlog.md).
 
 The compiled [final report](report/final-report.pdf) and its
 [LaTeX source](report/main.tex) are included. The earlier
@@ -224,6 +250,7 @@ docs/                     Interfaces, configuration, protocol, and status
 ## Documentation
 
 - [Submitted-ZIP instructions and experimental-data inventory](SUBMISSION.md)
+- [TpuGraphs download, preprocessing, offline replay, and fresh Jev runs](docs/tpugraphs.md)
 - [ZIP-first TenSet replay, source preparation, and fresh execution](docs/run-tenset-submission.md)
 - [TenSet completed runs and reviewed results](docs/tenset-runlog.md)
 - [Completed TenSet 16/32/50 candidate-size results](docs/results/tenset/size-sweep/README.md)
