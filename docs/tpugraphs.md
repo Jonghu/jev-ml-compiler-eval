@@ -107,7 +107,7 @@ unaffected.
 ## Replay the saved report results
 
 Run these commands from the directory containing `pyproject.toml`. Install
-Python 3.11 and the locked dependencies using the [root README](../README.md#run-tpugraphs-from-the-submitted-zip).
+Python 3.11 and the locked dependencies using the [root README](../README.md#install).
 With the two artifacts [included in the team ZIP](../SUBMISSION.md#team-submission-owners-final-uploads),
 the following commands run offline after dependency installation. The downloader
 verifies and unpacks the included validation archive. The second command
@@ -141,7 +141,7 @@ EarlySAGE reference, supplementary conditions, and interpretation.
 ## Run the report experiments with Jev
 
 After installing dependencies and preparing the validation split, use the
-Random-only smoke test in the [root README](../README.md#run-tpugraphs-from-the-submitted-zip)
+Random-only smoke test in the [root README](../README.md#1-download-and-prepare-the-benchmarks)
 to verify that the adapter loads 120 workloads. For live runs, create a local
 `.env` from `.env.example` and set `TYPESAFE_API_KEY` to your own key. Use a
 network connection and sufficient TypeSafe API credit. These commands can
